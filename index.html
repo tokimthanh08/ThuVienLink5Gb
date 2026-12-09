@@ -62,7 +62,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
       <input type="hidden" id="editId">
       <label>Link <input type="url" id="linkInput" required placeholder="https://example.com"></label>
       <label>Hình ảnh (URL) <input type="url" id="imageUrlInput" placeholder="https://.../anh.jpg"></label>
-      <label>Hoặc tải ảnh từ máy (sẽ được nén và lưu vào GitHub) <input type="file" id="imageFileInput" accept="image/*"></label>
+      <label>Hoặc tải ảnh từ máy (sẽ tải thẳng lên GitHub) <input type="file" id="imageFileInput" accept="image/*"></label>
       <img id="imagePreview" class="image-preview hidden" alt="Xem trước">
       <label>Thể loại <input type="text" id="categoryInput" list="categoryList" placeholder="Nhập hoặc chọn thể loại..."><datalist id="categoryList"></datalist></label>
       <div style="display:flex; gap:10px; margin-top:6px;">
@@ -109,7 +109,7 @@ let items = [];
 let categories = [];
 let adminMode = false;
 let editingId = null;
-let currentImage = '';
+let currentImage = ''; // Có thể là URL hoặc data URL tạm thời
 let currentFilter = 'all';
 let githubToken = localStorage.getItem('github_pat') || '';
 
@@ -149,6 +149,33 @@ async function sendToGitHub(action, payload) {
   }
 }
 
+// ===== HÀM MỚI: TẢI ẢNH TRỰC TIẾP LÊN GITHUB =====
+async function uploadImageToRepo(imageDataUrl, itemId) {
+  const base64Content = imageDataUrl.split(',')[1];
+  const filePath = `images/img_${itemId}.jpg`;
+  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}`;
+
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Authorization': `Bearer ${githubToken}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      message: `Tải ảnh cho mục ${itemId}`,
+      content: base64Content,
+      branch: 'main'
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Không thể tải ảnh lên GitHub: ${err}`);
+  }
+  return filePath; // Trả về đường dẫn tương đối trong repo, ví dụ: 'images/img_abc123.jpg'
+}
+
 // ===== NÉN ẢNH =====
 function compressImage(file, maxDim = 1000, quality = 0.75) {
   return new Promise((resolve) => {
@@ -181,17 +208,34 @@ $('itemForm').addEventListener('submit', async (e) => {
   const category = $('categoryInput').value.trim();
   if (!link) return;
 
-  const item = { id: editingId || uid(), link, category, image: currentImage };
+  const itemId = editingId || uid();
   const btn = $('saveBtn');
-  btn.disabled = true; btn.textContent = 'Đang gửi...';
+  btn.disabled = true; btn.textContent = 'Đang xử lý...';
 
-  const ok = await sendToGitHub('save', { item });
-  btn.disabled = false; btn.textContent = 'Lưu lên GitHub';
+  try {
+    let finalImagePath = currentImage;
 
-  if (ok) {
-    toast('✅ Đã gửi yêu cầu lưu. Dữ liệu sẽ cập nhật sau vài giây.');
-    resetForm();
-    setTimeout(loadDataFromRepo, 3000);
+    // Nếu là ảnh mới tải lên (data URL), thực hiện upload trước
+    if (currentImage.startsWith('data:image')) {
+      btn.textContent = 'Đang tải ảnh...';
+      finalImagePath = await uploadImageToRepo(currentImage, itemId);
+    }
+
+    // Payload gửi đi giờ chỉ chứa metadata nhẹ
+    const item = { id: itemId, link, category, image: finalImagePath };
+
+    btn.textContent = 'Đang lưu...';
+    const ok = await sendToGitHub('save', { item });
+
+    if (ok) {
+      toast('✅ Đã lưu thành công! Dữ liệu sẽ cập nhật sau vài giây.');
+      resetForm();
+      setTimeout(loadDataFromRepo, 3000);
+    }
+  } catch (err) {
+    alert('❌ Lỗi: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Lưu lên GitHub';
   }
 });
 
@@ -224,6 +268,7 @@ $('imageFileInput').addEventListener('change', async () => {
   const file = $('imageFileInput').files[0];
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { alert('Ảnh > 5MB. Chọn ảnh nhỏ hơn hoặc dùng URL.'); $('imageFileInput').value = ''; return; }
+  // Nén ảnh để giảm dung lượng trước khi upload
   currentImage = await compressImage(file, 1000, 0.8);
   $('imageUrlInput').value = ''; updatePreview();
 });
