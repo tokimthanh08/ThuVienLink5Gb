@@ -21,7 +21,7 @@ jobs:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
         run: |
           python3 << 'PY'
-          import json, os, base64, pathlib, shutil
+          import json, os, pathlib, shutil
 
           payload = json.loads(os.environ['PAYLOAD'])
           action = payload.get('action')
@@ -38,17 +38,9 @@ jobs:
           items = data.get('items', [])
           categories = data.get('categories', [])
 
-          def process_image(item):
-              if item.get('image', '').startswith('data:image'):
-                  header, encoded = item['image'].split(',', 1)
-                  ext = 'png' if 'png' in header else 'jpg'
-                  filename = f"img_{item['id']}.{ext}"
-                  (images_dir / filename).write_bytes(base64.b64decode(encoded))
-                  item['image'] = f"images/{filename}"
-
           if action == 'save':
               item = payload['item']
-              process_image(item)
+              # Ảnh đã được tải lên trước đó, chỉ cần cập nhật metadata
               existing = next((i for i in items if i['id'] == item['id']), None)
               if existing:
                   existing.update(item)
@@ -62,15 +54,11 @@ jobs:
               items = [i for i in items if i['id'] != item_id]
 
           elif action == 'import_data':
-              # Nhập toàn bộ dữ liệu mới
-              new_items = payload.get('items', [])
-              for item in new_items:
-                  process_image(item)
-              items = new_items
+              # Nhập toàn bộ dữ liệu mới (không còn xử lý ảnh base64)
+              items = payload.get('items', [])
               categories = payload.get('categories', [])
 
           elif action == 'clear_all':
-              # Xóa sạch dữ liệu và ảnh
               items = []
               categories = []
               if images_dir.exists():
