@@ -43,7 +43,8 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1d1d1f; color: #fff; padding: 10px 20px; border-radius: 24px; font-size: .88rem; opacity: 0; transition: all .3s; z-index: 100; pointer-events: none; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .empty-state { text-align: center; color: var(--muted); padding: 40px 0; grid-column: 1 / -1; }
-#storageInfo { margin-top: 12px; font-size: .82rem; color: var(--muted); padding: 10px 12px; background: var(--bg); border-radius: 8px; }
+#storageInfo { margin-top: 12px; font-size: .82rem; color: #0071e3; padding: 10px 12px; background: #e8f2fd; border-radius: 8px; border: 1px solid #b3d7fc; }
+.data-actions { margin-top: 15px; display: flex; gap: 8px; flex-wrap: wrap; }
 #tokenSection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 #tokenSection input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; font-family: monospace; }
 </style>
@@ -61,7 +62,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
       <input type="hidden" id="editId">
       <label>Link <input type="url" id="linkInput" required placeholder="https://example.com"></label>
       <label>Hình ảnh (URL) <input type="url" id="imageUrlInput" placeholder="https://.../anh.jpg"></label>
-      <label>Hoặc tải ảnh từ máy (sẽ lưu vào repo) <input type="file" id="imageFileInput" accept="image/*"></label>
+      <label>Hoặc tải ảnh từ máy (sẽ được nén và lưu vào GitHub) <input type="file" id="imageFileInput" accept="image/*"></label>
       <img id="imagePreview" class="image-preview hidden" alt="Xem trước">
       <label>Thể loại <input type="text" id="categoryInput" list="categoryList" placeholder="Nhập hoặc chọn thể loại..."><datalist id="categoryList"></datalist></label>
       <div style="display:flex; gap:10px; margin-top:6px;">
@@ -75,8 +76,12 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
       <ul id="categoryManageList"></ul>
     </details>
 
+    <div class="data-actions">
+      <button type="button" class="btn-secondary btn-sm" id="backupBtn">📥 Tải file Backup (data.json)</button>
+    </div>
+
     <div id="storageInfo">
-      <span id="storageText">Sẵn sàng. Dữ liệu được lưu trên GitHub.</span>
+      <span id="storageText">Sẵn sàng. Dữ liệu được lưu an toàn trên GitHub Repository.</span>
     </div>
 
     <div id="tokenSection">
@@ -84,7 +89,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
       <input type="password" id="patInput" placeholder="github_pat_...">
       <button type="button" class="btn-secondary btn-sm" id="savePatBtn" style="margin-top:8px;">Lưu Token</button>
       <p style="font-size:.8rem; color:var(--muted); margin-top:6px;">
-        Token cần quyền <code>contents: write</code> trên repo này. Token chỉ lưu trong localStorage của trình duyệt bạn, không được gửi lên GitHub Pages.
+        Token cần quyền <code>contents: write</code> trên repo này. Token chỉ lưu trong trình duyệt của bạn, không gửi lên GitHub Pages.
       </p>
     </div>
   </section>
@@ -95,10 +100,9 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 
 <script>
 // ===== CẤU HÌNH =====
-// ⚠️ THAY ĐỔI 3 GIÁ TRỊ DƯỚI ĐÂY CHO ĐÚNG VỚI REPO CỦA BẠN
-const GITHUB_OWNER = 'tokimthanh08';  // Ví dụ: 'nguyenvana'
-const GITHUB_REPO  = 'ThuVienLink5Gb';    // Tên repo bạn đã tạo
-const DISPATCH_EVENT_TYPE = 'update_data';         // Giữ nguyên
+const GITHUB_OWNER = 'tokimthanh08';    // Tên tài khoản của bạn
+const GITHUB_REPO  = 'ThuVienLink5Gb';  // Tên repo của bạn
+const DISPATCH_EVENT_TYPE = 'update_data';
 
 // ===== BIẾN TOÀN CỤC =====
 let items = [];
@@ -129,37 +133,53 @@ async function loadDataFromRepo() {
   renderAll();
 }
 
-// ===== GỬI DỮ LIỆU LÊN GITHUB QUA DISPATCH =====
+// ===== GỬI DỮ LIỆU LÊN GITHUB =====
 async function sendToGitHub(action, payload) {
   if (!githubToken) {
     alert('Chưa có GitHub Token. Hãy nhập token ở phần Admin.');
     return false;
   }
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/dispatches`;
-  const body = {
-    event_type: DISPATCH_EVENT_TYPE,
-    client_payload: { action, ...payload }
-  };
+  const body = { event_type: DISPATCH_EVENT_TYPE, client_payload: { action, ...payload } };
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${githubToken}`,
-        'Accept': 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Authorization': `Bearer ${githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`GitHub API ${res.status}: ${err}`);
-    }
+    if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
     return true;
   } catch (e) {
     console.error('Dispatch error:', e);
     alert('Lỗi gửi dữ liệu: ' + e.message);
     return false;
   }
+}
+
+// ===== NÉN ẢNH TRƯỚC KHI GỬI =====
+function compressImage(file, maxDim = 1000, quality = 0.75) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 // ===== XỬ LÝ FORM =====
@@ -169,25 +189,17 @@ $('itemForm').addEventListener('submit', async (e) => {
   const category = $('categoryInput').value.trim();
   if (!link) return;
 
-  const item = {
-    id: editingId || uid(),
-    link,
-    category,
-    image: currentImage
-  };
-
+  const item = { id: editingId || uid(), link, category, image: currentImage };
   const btn = $('saveBtn');
   btn.disabled = true; btn.textContent = 'Đang gửi...';
 
   const ok = await sendToGitHub('save', { item });
-
   btn.disabled = false; btn.textContent = 'Lưu lên GitHub';
 
   if (ok) {
     toast('✅ Đã gửi yêu cầu lưu. Dữ liệu sẽ cập nhật sau vài giây.');
     resetForm();
-    // Tải lại dữ liệu sau 3 giây để thấy thay đổi (Actions cần thời gian)
-    setTimeout(loadDataFromRepo, 3000);
+    setTimeout(loadDataFromRepo, 3000); // Đợi Github Actions chạy xong
   }
 });
 
@@ -208,11 +220,8 @@ function startEdit(id) {
   $('linkInput').value = it.link;
   $('categoryInput').value = it.category || '';
   currentImage = it.image || '';
-  if (currentImage.startsWith('http')) {
-    $('imageUrlInput').value = currentImage;
-  } else {
-    $('imageUrlInput').value = '';
-  }
+  if (currentImage.startsWith('http')) $('imageUrlInput').value = currentImage;
+  else $('imageUrlInput').value = '';
   updatePreview();
   $('formTitle').textContent = 'Chỉnh sửa';
   $('cancelEdit').classList.remove('hidden');
@@ -229,26 +238,21 @@ $('imageUrlInput').addEventListener('input', () => {
 $('imageFileInput').addEventListener('change', async () => {
   const file = $('imageFileInput').files[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { // Giới hạn 2MB để tránh payload quá lớn
-    alert('Ảnh quá lớn (>2MB). Vui lòng chọn ảnh nhỏ hơn hoặc dùng URL.');
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Ảnh quá lớn (>5MB). Vui lòng chọn ảnh nhỏ hơn hoặc dùng URL.');
     $('imageFileInput').value = ''; return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    currentImage = reader.result; // base64 data URL
-    $('imageUrlInput').value = '';
-    updatePreview();
-  };
-  reader.readAsDataURL(file);
+  // Nén ảnh tự động
+  const compressed = await compressImage(file, 1000, 0.8);
+  currentImage = compressed;
+  $('imageUrlInput').value = '';
+  updatePreview();
 });
 
 function updatePreview() {
   const p = $('imagePreview');
-  if (currentImage) {
-    p.src = currentImage; p.classList.remove('hidden');
-  } else {
-    p.classList.add('hidden'); p.removeAttribute('src');
-  }
+  if (currentImage) { p.src = currentImage; p.classList.remove('hidden'); }
+  else { p.classList.add('hidden'); p.removeAttribute('src'); }
 }
 
 // ===== QUẢN LÝ TOKEN =====
@@ -260,17 +264,25 @@ $('savePatBtn').addEventListener('click', () => {
   toast('✅ Đã lưu token trên máy bạn.');
 });
 
-// ===== RENDER =====
+// ===== TẢI BACKUP =====
+$('backupBtn').addEventListener('click', async () => {
+  if (items.length === 0) return alert('Chưa có dữ liệu để backup.');
+  const blob = new Blob([JSON.stringify({ items, categories }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `backup_ThuVien_${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('📥 Đã tải file backup về máy.');
+});
+
+// ===== RENDER GIAO DIỆN =====
 function renderCategories() {
   $('categoryList').innerHTML = categories.map(c => `<option value="${esc(c)}"></option>`).join('');
   const list = $('categoryManageList');
   if (categories.length === 0) {
     list.innerHTML = '<li style="color:var(--muted);font-style:italic;">Chưa có thể loại</li>';
   } else {
-    list.innerHTML = categories.map((c, i) => `
-      <li><span>${esc(c)}</span>
-      <button class="btn-secondary btn-sm" data-edit-cat="${i}">Sửa</button>
-      <button class="btn-danger btn-sm" data-del-cat="${i}">Xóa</button></li>`).join('');
+    list.innerHTML = categories.map((c, i) => `<li><span>${esc(c)}</span><button class="btn-secondary btn-sm" data-edit-cat="${i}">Sửa</button><button class="btn-danger btn-sm" data-del-cat="${i}">Xóa</button></li>`).join('');
   }
 }
 
@@ -294,20 +306,13 @@ function renderGallery() {
   $('gallery').innerHTML = list.map((it, idx) => {
     let imgSrc = it.image;
     if (imgSrc && !imgSrc.startsWith('http') && !imgSrc.startsWith('data:')) {
-      // Nếu là đường dẫn tương đối trong repo, thêm base URL của GitHub Pages
       imgSrc = `https://${GITHUB_OWNER}.github.io/${GITHUB_REPO}/${imgSrc}`;
     }
     const imgHtml = imgSrc
       ? `<img class="card-img" src="${esc(imgSrc)}" alt="" data-id="${it.id}" title="Nhấn để copy link" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
       : `<div class="card-img" style="display:flex; align-items:center; justify-content:center; color:var(--muted);" data-id="${it.id}" title="Nhấn để copy link">Không có ảnh</div>`;
-    const catHtml = it.category
-      ? `<span class="card-cat">${esc(it.category)}</span>`
-      : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
-    const adminBtns = adminMode ? `
-      <div class="card-actions">
-        <button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button>
-        <button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>
-      </div>` : '';
+    const catHtml = it.category ? `<span class="card-cat">${esc(it.category)}</span>` : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
+    const adminBtns = adminMode ? `<div class="card-actions"><button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button><button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button></div>` : '';
     return `<div class="card">
       <span class="card-num">#${idx+1}</span>
       ${imgHtml}
@@ -320,9 +325,7 @@ function renderGallery() {
   }).join('');
 }
 
-function renderAll() {
-  renderCategories(); renderFilters(); renderGallery();
-}
+function renderAll() { renderCategories(); renderFilters(); renderGallery(); }
 
 // ===== SỰ KIỆN CLICK =====
 $('gallery').addEventListener('click', async (e) => {
@@ -338,10 +341,7 @@ $('gallery').addEventListener('click', async (e) => {
   if (delBtn) {
     if (!confirm('Xóa mục này? Thao tác sẽ được gửi lên GitHub.')) return;
     const ok = await sendToGitHub('delete', { id: delBtn.dataset.delItem });
-    if (ok) {
-      toast('✅ Đã gửi yêu cầu xóa. Dữ liệu sẽ cập nhật sau vài giây.');
-      setTimeout(loadDataFromRepo, 3000);
-    }
+    if (ok) { toast('✅ Đã gửi yêu cầu xóa...'); setTimeout(loadDataFromRepo, 3000); }
   }
 });
 
@@ -354,7 +354,6 @@ $('filters').addEventListener('click', (e) => {
 
 $('categoryManageList').addEventListener('click', async (e) => {
   const editBtn = e.target.closest('[data-edit-cat]');
-  const delBtn = e.target.closest('[data-del-cat]');
   if (editBtn) {
     const i = +editBtn.dataset.editCat;
     const oldName = categories[i];
@@ -362,8 +361,8 @@ $('categoryManageList').addEventListener('click', async (e) => {
     if (newName === null) return;
     const trimmed = newName.trim();
     if (!trimmed || trimmed === oldName) return;
-    if (categories.includes(trimmed)) { alert('Thể loại đã tồn tại.'); return; }
-    // Cập nhật category trong tất cả item liên quan và gửi từng item lên
+    if (categories.includes(trimmed)) return alert('Thể loại đã tồn tại.');
+    
     const affected = items.filter(it => it.category === oldName);
     for (const it of affected) {
       it.category = trimmed;
@@ -372,15 +371,6 @@ $('categoryManageList').addEventListener('click', async (e) => {
     toast(`Đã gửi yêu cầu đổi tên cho ${affected.length} mục.`);
     setTimeout(loadDataFromRepo, 3000);
   }
-  if (delBtn) {
-    // Chỉ xóa khỏi danh sách categories, không xóa item (theo logic cũ)
-    const i = +delBtn.dataset.delCat;
-    const name = categories[i];
-    if (!confirm(`Xóa thể loại "${name}"? Các mục vẫn giữ nguyên.`)) return;
-    // Gửi một item giả để cập nhật categories? Cách đơn giản: gửi action đặc biệt.
-    // Tạm thời bỏ qua việc xóa category tự động vì cần xử lý phức tạp hơn.
-    alert('Tính năng xóa thể loại sẽ được cập nhật sau. Hiện tại bạn có thể sửa tên hoặc để trống thể loại của từng mục.');
-  }
 });
 
 $('toggleAdmin').addEventListener('click', () => {
@@ -388,12 +378,7 @@ $('toggleAdmin').addEventListener('click', () => {
   $('adminPanel').classList.toggle('hidden', !adminMode);
   $('toggleAdmin').textContent = adminMode ? 'Thoát Admin' : 'Admin';
   $('toggleAdmin').className = adminMode ? 'btn-secondary' : 'btn-primary';
-  if (adminMode) {
-    $('patInput').value = githubToken ? '***' : '';
-    $('storageText').textContent = githubToken
-      ? 'Đã có token. Sẵn sàng gửi dữ liệu lên GitHub.'
-      : 'Chưa có token. Hãy nhập token bên dưới.';
-  }
+  if (adminMode) $('patInput').value = githubToken ? '***' : '';
   renderAll();
 });
 
