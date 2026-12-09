@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thư viện Link & Hình ảnh (GitHub Backend)</title>
+<style>
+:root { --primary: #0071e3; --bg: #f5f5f7; --card: #fff; --text: #1d1d1f;
+  --muted: #6e6e73; --border: #d2d2d7; --danger: #ff3b30; --radius: 12px; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+.container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
+h1 { font-size: 1.4rem; margin: 0; }
+button { cursor: pointer; border: none; padding: 9px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; font-family: inherit; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-secondary { background: #e5e5ea; color: var(--text); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 6px 10px; font-size: .8rem; }
+.panel { background: var(--card); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.panel h2 { margin: 0 0 16px; font-size: 1.1rem; }
+form label { display: block; margin-bottom: 14px; font-size: .85rem; font-weight: 500; color: var(--muted); }
+form input[type=text], form input[type=url], form input[type=file] { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; font-family: inherit; }
+.image-preview { margin-top: 8px; max-width: 200px; max-height: 200px; border-radius: 8px; display: block; object-fit: cover; }
+.hidden { display: none !important; }
+details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
+summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12px; }
+#categoryManageList { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+#categoryManageList li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg); border-radius: 8px; font-size: .9rem; }
+#categoryManageList li span { flex: 1; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.filter-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 14px; border-radius: 20px; font-size: .85rem; }
+.filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+.card { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; position: relative; }
+.card-num { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0,0,0,.75); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; }
+.card-img { width: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; background: #e5e5ea; }
+.card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.card-cat { font-size: .72rem; background: #e5e5ea; color: var(--muted); padding: 2px 8px; border-radius: 20px; align-self: flex-start; }
+.card-link { font-size: .75rem; color: var(--primary); word-break: break-all; text-decoration: none; }
+.card-actions { display: flex; gap: 6px; margin-top: 4px; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1d1d1f; color: #fff; padding: 10px 20px; border-radius: 24px; font-size: .88rem; opacity: 0; transition: all .3s; z-index: 100; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.empty-state { text-align: center; color: var(--muted); padding: 40px 0; grid-column: 1 / -1; }
+#storageInfo { margin-top: 12px; font-size: .82rem; color: var(--muted); padding: 10px 12px; background: var(--bg); border-radius: 8px; }
+#tokenSection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+#tokenSection input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; font-family: monospace; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📚 Thư viện của tôi (GitHub)</h1>
+    <button id="toggleAdmin" class="btn-primary">Admin</button>
+  </header>
+
+  <section id="adminPanel" class="panel hidden">
+    <h2 id="formTitle">Thêm mới</h2>
+    <form id="itemForm">
+      <input type="hidden" id="editId">
+      <label>Link <input type="url" id="linkInput" required placeholder="https://example.com"></label>
+      <label>Hình ảnh (URL) <input type="url" id="imageUrlInput" placeholder="https://.../anh.jpg"></label>
+      <label>Hoặc tải ảnh từ máy (sẽ lưu vào repo) <input type="file" id="imageFileInput" accept="image/*"></label>
+      <img id="imagePreview" class="image-preview hidden" alt="Xem trước">
+      <label>Thể loại <input type="text" id="categoryInput" list="categoryList" placeholder="Nhập hoặc chọn thể loại..."><datalist id="categoryList"></datalist></label>
+      <div style="display:flex; gap:10px; margin-top:6px;">
+        <button type="submit" class="btn-primary" id="saveBtn">Lưu lên GitHub</button>
+        <button type="button" id="cancelEdit" class="btn-secondary hidden">Hủy sửa</button>
+      </div>
+    </form>
+
+    <details>
+      <summary>⚙️ Quản lý thể loại</summary>
+      <ul id="categoryManageList"></ul>
+    </details>
+
+    <div id="storageInfo">
+      <span id="storageText">Sẵn sàng. Dữ liệu được lưu trên GitHub.</span>
+    </div>
+
+    <div id="tokenSection">
+      <label style="font-weight:600; color:var(--text);">GitHub Personal Access Token (chỉ lưu trên máy bạn)</label>
+      <input type="password" id="patInput" placeholder="github_pat_...">
+      <button type="button" class="btn-secondary btn-sm" id="savePatBtn" style="margin-top:8px;">Lưu Token</button>
+      <p style="font-size:.8rem; color:var(--muted); margin-top:6px;">
+        Token cần quyền <code>contents: write</code> trên repo này. Token chỉ lưu trong localStorage của trình duyệt bạn, không được gửi lên GitHub Pages.
+      </p>
+    </div>
+  </section>
+
+  <div class="filters" id="filters"></div>
+  <div class="gallery" id="gallery"></div>
+</div>
+
+<script>
+// ===== CẤU HÌNH =====
+// ⚠️ THAY ĐỔI 3 GIÁ TRỊ DƯỚI ĐÂY CHO ĐÚNG VỚI REPO CỦA BẠN
+const GITHUB_OWNER = 'TEN_USERNAME_GITHUB_CUA_BAN'; // Ví dụ: 'nguyenvana'
+const GITHUB_REPO  = 'my-library';                // Tên repo bạn đã tạo
+const DISPATCH_EVENT_TYPE = 'update_data';         // Giữ nguyên
+
+// ===== BIẾN TOÀN CỤC =====
+let items = [];
+let categories = [];
+let adminMode = false;
+let editingId = null;
+let currentImage = '';
+let currentFilter = 'all';
+let githubToken = localStorage.getItem('github_pat') || '';
+
+// ===== TIỆN ÍCH =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+// ===== TẢI DỮ LIỆU TỪ REPO =====
+async function loadDataFromRepo() {
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/data.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error('Chưa có data.json');
+    const data = await res.json();
+    items = data.items || [];
+    categories = data.categories || [];
+  } catch (e) {
+    console.warn('Không tải được data.json, dùng dữ liệu rỗng.', e);
+    items = []; categories = [];
+  }
+  renderAll();
+}
+
+// ===== GỬI DỮ LIỆU LÊN GITHUB QUA DISPATCH =====
+async function sendToGitHub(action, payload) {
+  if (!githubToken) {
+    alert('Chưa có GitHub Token. Hãy nhập token ở phần Admin.');
+    return false;
+  }
+  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/dispatches`;
+  const body = {
+    event_type: DISPATCH_EVENT_TYPE,
+    client_payload: { action, ...payload }
+  };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${githubToken}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`GitHub API ${res.status}: ${err}`);
+    }
+    return true;
+  } catch (e) {
+    console.error('Dispatch error:', e);
+    alert('Lỗi gửi dữ liệu: ' + e.message);
+    return false;
+  }
+}
+
+// ===== XỬ LÝ FORM =====
+$('itemForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const link = $('linkInput').value.trim();
+  const category = $('categoryInput').value.trim();
+  if (!link) return;
+
+  const item = {
+    id: editingId || uid(),
+    link,
+    category,
+    image: currentImage
+  };
+
+  const btn = $('saveBtn');
+  btn.disabled = true; btn.textContent = 'Đang gửi...';
+
+  const ok = await sendToGitHub('save', { item });
+
+  btn.disabled = false; btn.textContent = 'Lưu lên GitHub';
+
+  if (ok) {
+    toast('✅ Đã gửi yêu cầu lưu. Dữ liệu sẽ cập nhật sau vài giây.');
+    resetForm();
+    // Tải lại dữ liệu sau 3 giây để thấy thay đổi (Actions cần thời gian)
+    setTimeout(loadDataFromRepo, 3000);
+  }
+});
+
+$('cancelEdit').addEventListener('click', resetForm);
+
+function resetForm() {
+  $('itemForm').reset();
+  editingId = null; currentImage = '';
+  $('imagePreview').classList.add('hidden'); $('imagePreview').removeAttribute('src');
+  $('formTitle').textContent = 'Thêm mới';
+  $('cancelEdit').classList.add('hidden');
+}
+
+function startEdit(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  editingId = id;
+  $('linkInput').value = it.link;
+  $('categoryInput').value = it.category || '';
+  currentImage = it.image || '';
+  if (currentImage.startsWith('http')) {
+    $('imageUrlInput').value = currentImage;
+  } else {
+    $('imageUrlInput').value = '';
+  }
+  updatePreview();
+  $('formTitle').textContent = 'Chỉnh sửa';
+  $('cancelEdit').classList.remove('hidden');
+  $('adminPanel').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ===== XỬ LÝ ẢNH =====
+$('imageUrlInput').addEventListener('input', () => {
+  currentImage = $('imageUrlInput').value.trim();
+  $('imageFileInput').value = '';
+  updatePreview();
+});
+
+$('imageFileInput').addEventListener('change', async () => {
+  const file = $('imageFileInput').files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { // Giới hạn 2MB để tránh payload quá lớn
+    alert('Ảnh quá lớn (>2MB). Vui lòng chọn ảnh nhỏ hơn hoặc dùng URL.');
+    $('imageFileInput').value = ''; return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    currentImage = reader.result; // base64 data URL
+    $('imageUrlInput').value = '';
+    updatePreview();
+  };
+  reader.readAsDataURL(file);
+});
+
+function updatePreview() {
+  const p = $('imagePreview');
+  if (currentImage) {
+    p.src = currentImage; p.classList.remove('hidden');
+  } else {
+    p.classList.add('hidden'); p.removeAttribute('src');
+  }
+}
+
+// ===== QUẢN LÝ TOKEN =====
+$('savePatBtn').addEventListener('click', () => {
+  const val = $('patInput').value.trim();
+  if (!val) { alert('Token rỗng.'); return; }
+  githubToken = val;
+  localStorage.setItem('github_pat', val);
+  toast('✅ Đã lưu token trên máy bạn.');
+});
+
+// ===== RENDER =====
+function renderCategories() {
+  $('categoryList').innerHTML = categories.map(c => `<option value="${esc(c)}"></option>`).join('');
+  const list = $('categoryManageList');
+  if (categories.length === 0) {
+    list.innerHTML = '<li style="color:var(--muted);font-style:italic;">Chưa có thể loại</li>';
+  } else {
+    list.innerHTML = categories.map((c, i) => `
+      <li><span>${esc(c)}</span>
+      <button class="btn-secondary btn-sm" data-edit-cat="${i}">Sửa</button>
+      <button class="btn-danger btn-sm" data-del-cat="${i}">Xóa</button></li>`).join('');
+  }
+}
+
+function renderFilters() {
+  const uncat = items.filter(i => !i.category).length;
+  $('filters').innerHTML =
+    `<button class="filter-btn ${currentFilter==='all'?'active':''}" data-filter="all">Tất cả (${items.length})</button>` +
+    categories.map(c => `<button class="filter-btn ${currentFilter===c?'active':''}" data-filter="${esc(c)}">${esc(c)} (${items.filter(i=>i.category===c).length})</button>`).join('') +
+    (uncat ? `<button class="filter-btn ${currentFilter==='__none__'?'active':''}" data-filter="__none__">Chưa phân loại (${uncat})</button>` : '');
+}
+
+function renderGallery() {
+  let list = items;
+  if (currentFilter === '__none__') list = items.filter(i => !i.category);
+  else if (currentFilter !== 'all') list = items.filter(i => i.category === currentFilter);
+
+  if (list.length === 0) {
+    $('gallery').innerHTML = `<div class="empty-state">Chưa có mục nào.</div>`;
+    return;
+  }
+  $('gallery').innerHTML = list.map((it, idx) => {
+    let imgSrc = it.image;
+    if (imgSrc && !imgSrc.startsWith('http') && !imgSrc.startsWith('data:')) {
+      // Nếu là đường dẫn tương đối trong repo, thêm base URL của GitHub Pages
+      imgSrc = `https://${GITHUB_OWNER}.github.io/${GITHUB_REPO}/${imgSrc}`;
+    }
+    const imgHtml = imgSrc
+      ? `<img class="card-img" src="${esc(imgSrc)}" alt="" data-id="${it.id}" title="Nhấn để copy link" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+      : `<div class="card-img" style="display:flex; align-items:center; justify-content:center; color:var(--muted);" data-id="${it.id}" title="Nhấn để copy link">Không có ảnh</div>`;
+    const catHtml = it.category
+      ? `<span class="card-cat">${esc(it.category)}</span>`
+      : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
+    const adminBtns = adminMode ? `
+      <div class="card-actions">
+        <button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button>
+        <button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>
+      </div>` : '';
+    return `<div class="card">
+      <span class="card-num">#${idx+1}</span>
+      ${imgHtml}
+      <div class="card-body">
+        ${catHtml}
+        <a class="card-link" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
+        ${adminBtns}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderCategories(); renderFilters(); renderGallery();
+}
+
+// ===== SỰ KIỆN CLICK =====
+$('gallery').addEventListener('click', async (e) => {
+  const img = e.target.closest('.card-img');
+  const editBtn = e.target.closest('[data-edit-item]');
+  const delBtn = e.target.closest('[data-del-item]');
+
+  if (img && img.dataset.id) {
+    const it = items.find(i => i.id === img.dataset.id);
+    if (it) { await navigator.clipboard.writeText(it.link); toast('✅ Đã copy link'); }
+  }
+  if (editBtn) startEdit(editBtn.dataset.editItem);
+  if (delBtn) {
+    if (!confirm('Xóa mục này? Thao tác sẽ được gửi lên GitHub.')) return;
+    const ok = await sendToGitHub('delete', { id: delBtn.dataset.delItem });
+    if (ok) {
+      toast('✅ Đã gửi yêu cầu xóa. Dữ liệu sẽ cập nhật sau vài giây.');
+      setTimeout(loadDataFromRepo, 3000);
+    }
+  }
+});
+
+$('filters').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-filter]');
+  if (!btn) return;
+  currentFilter = btn.dataset.filter;
+  renderAll();
+});
+
+$('categoryManageList').addEventListener('click', async (e) => {
+  const editBtn = e.target.closest('[data-edit-cat]');
+  const delBtn = e.target.closest('[data-del-cat]');
+  if (editBtn) {
+    const i = +editBtn.dataset.editCat;
+    const oldName = categories[i];
+    const newName = prompt('Sửa tên thể loại:', oldName);
+    if (newName === null) return;
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === oldName) return;
+    if (categories.includes(trimmed)) { alert('Thể loại đã tồn tại.'); return; }
+    // Cập nhật category trong tất cả item liên quan và gửi từng item lên
+    const affected = items.filter(it => it.category === oldName);
+    for (const it of affected) {
+      it.category = trimmed;
+      await sendToGitHub('save', { item: it });
+    }
+    toast(`Đã gửi yêu cầu đổi tên cho ${affected.length} mục.`);
+    setTimeout(loadDataFromRepo, 3000);
+  }
+  if (delBtn) {
+    // Chỉ xóa khỏi danh sách categories, không xóa item (theo logic cũ)
+    const i = +delBtn.dataset.delCat;
+    const name = categories[i];
+    if (!confirm(`Xóa thể loại "${name}"? Các mục vẫn giữ nguyên.`)) return;
+    // Gửi một item giả để cập nhật categories? Cách đơn giản: gửi action đặc biệt.
+    // Tạm thời bỏ qua việc xóa category tự động vì cần xử lý phức tạp hơn.
+    alert('Tính năng xóa thể loại sẽ được cập nhật sau. Hiện tại bạn có thể sửa tên hoặc để trống thể loại của từng mục.');
+  }
+});
+
+$('toggleAdmin').addEventListener('click', () => {
+  adminMode = !adminMode;
+  $('adminPanel').classList.toggle('hidden', !adminMode);
+  $('toggleAdmin').textContent = adminMode ? 'Thoát Admin' : 'Admin';
+  $('toggleAdmin').className = adminMode ? 'btn-secondary' : 'btn-primary';
+  if (adminMode) {
+    $('patInput').value = githubToken ? '***' : '';
+    $('storageText').textContent = githubToken
+      ? 'Đã có token. Sẵn sàng gửi dữ liệu lên GitHub.'
+      : 'Chưa có token. Hãy nhập token bên dưới.';
+  }
+  renderAll();
+});
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2500);
+}
+
+// ===== KHỞI TẠO =====
+loadDataFromRepo();
+</script>
+</body>
+</html>
