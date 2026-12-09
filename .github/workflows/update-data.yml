@@ -21,16 +21,15 @@ jobs:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
         run: |
           python3 << 'PY'
-          import json, os, base64, pathlib
+          import json, os, base64, pathlib, shutil
 
           payload = json.loads(os.environ['PAYLOAD'])
-          action = payload.get('action') # 'save' hoặc 'delete'
+          action = payload.get('action')
           
           data_file = pathlib.Path('data.json')
           images_dir = pathlib.Path('images')
           images_dir.mkdir(exist_ok=True)
 
-          # Đọc dữ liệu hiện có
           if data_file.exists():
               data = json.loads(data_file.read_text(encoding='utf-8'))
           else:
@@ -39,25 +38,22 @@ jobs:
           items = data.get('items', [])
           categories = data.get('categories', [])
 
-          if action == 'save':
-              item = payload['item']
-              # Xử lý ảnh base64 (nếu có)
+          def process_image(item):
               if item.get('image', '').startswith('data:image'):
                   header, encoded = item['image'].split(',', 1)
                   ext = 'png' if 'png' in header else 'jpg'
                   filename = f"img_{item['id']}.{ext}"
                   (images_dir / filename).write_bytes(base64.b64decode(encoded))
-                  # Cập nhật đường dẫn ảnh trong item
                   item['image'] = f"images/{filename}"
 
-              # Cập nhật hoặc thêm mới item
+          if action == 'save':
+              item = payload['item']
+              process_image(item)
               existing = next((i for i in items if i['id'] == item['id']), None)
               if existing:
                   existing.update(item)
               else:
                   items.append(item)
-
-              # Cập nhật categories
               if item.get('category') and item['category'] not in categories:
                   categories.append(item['category'])
 
@@ -65,10 +61,24 @@ jobs:
               item_id = payload['id']
               items = [i for i in items if i['id'] != item_id]
 
+          elif action == 'import_data':
+              # Nhập toàn bộ dữ liệu mới
+              new_items = payload.get('items', [])
+              for item in new_items:
+                  process_image(item)
+              items = new_items
+              categories = payload.get('categories', [])
+
+          elif action == 'clear_all':
+              # Xóa sạch dữ liệu và ảnh
+              items = []
+              categories = []
+              if images_dir.exists():
+                  shutil.rmtree(images_dir)
+              images_dir.mkdir()
+
           data['items'] = items
           data['categories'] = categories
-
-          # Ghi lại file data.json
           data_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
           print('Data updated successfully.')
           PY
