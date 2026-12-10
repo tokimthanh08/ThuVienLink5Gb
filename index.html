@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Thư viện của tôi</title> <!-- Tôi rút gọn tiêu đề cho đẹp -->
+<title>Thư viện của tôi</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
 <style>
 :root { --primary: #0071e3; --bg: #f5f5f7; --card: #fff; --text: #1d1d1f;
@@ -20,7 +20,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .btn-secondary { background: #e5e5ea; color: var(--text); }
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-sm { padding: 6px 10px; font-size: .8rem; }
-/* Nút Copy Link */
 .btn-copy { background: #e8f2fd; color: var(--primary); border: 1px solid #b3d7fc; font-weight: 600; flex: 1; text-align: center; }
 .btn-copy:active { background: #d0e5fc; }
 
@@ -41,22 +40,15 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .card { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; position: relative; }
 .card-num { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0,0,0,.75); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; }
-/* CSS chống lưu ảnh khi bấm giữ trên điện thoại */
 .card-img { width: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; background: #e5e5ea; -webkit-touch-callout: none; user-select: none; }
 .card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .card-cat { font-size: .72rem; background: #e5e5ea; color: var(--muted); padding: 2px 8px; border-radius: 20px; align-self: flex-start; }
-/* CSS giới hạn link 2 dòng */
-.card-link { 
-  font-size: .75rem; color: var(--primary); text-decoration: none; 
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; 
-  overflow: hidden; text-overflow: ellipsis; word-break: break-all; line-height: 1.4;
-  margin-bottom: 4px;
-}
+.card-link { font-size: .75rem; color: var(--primary); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: break-all; line-height: 1.4; margin-bottom: 4px; }
 .card-actions { display: flex; gap: 6px; margin-top: auto; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1d1d1f; color: #fff; padding: 10px 20px; border-radius: 24px; font-size: .88rem; opacity: 0; transition: all .3s; z-index: 100; pointer-events: none; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .empty-state { text-align: center; color: var(--muted); padding: 40px 0; grid-column: 1 / -1; }
-/* CSS thanh dung lượng */
+
 #storageInfo { margin-top: 12px; font-size: .82rem; color: var(--muted); padding: 12px; background: var(--bg); border-radius: 8px; }
 .storage-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
 .storage-bar { height: 8px; background: #d2d2d7; border-radius: 4px; overflow: hidden; }
@@ -64,9 +56,14 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 .data-actions { margin-top: 15px; display: flex; gap: 8px; flex-wrap: wrap; }
 #tokenSection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 #tokenSection input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; font-family: monospace; }
+
+/* Thanh trạng thái đồng bộ */
+#syncStatus { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #1d1d1f; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; z-index: 1000; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
 </style>
 </head>
 <body>
+<div id="syncStatus">⏳ Đang đồng bộ lên GitHub...</div>
+
 <div class="container">
   <header>
     <h1>📚 Thư viện của tôi</h1>
@@ -135,6 +132,8 @@ let editingId = null;
 let currentImage = '';
 let currentFilter = 'all';
 let githubToken = localStorage.getItem('github_pat') || '';
+let isSyncing = false;
+let syncTimeout = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -167,9 +166,38 @@ async function sendToGitHub(action, payload) {
     if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
     return true;
   } catch (e) {
-    alert('Lỗi gửi dữ liệu: ' + e.message);
+    console.error('Lỗi gửi dữ liệu:', e);
     return false;
   }
+}
+
+// ===== ĐỒNG BỘ DỮ LIỆU (DEBOUNCE) =====
+// Hàm này gom các thao tác xoá/sửa liên tiếp lại và chỉ gửi 1 lần lên GitHub
+function triggerSync() {
+  renderAll(); // Cập nhật giao diện ngay lập tức
+  
+  const statusEl = $('syncStatus');
+  statusEl.style.display = 'block';
+  statusEl.textContent = '⏳ Đang chờ đồng bộ...';
+  
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(async () => {
+    if (isSyncing) return;
+    isSyncing = true;
+    statusEl.textContent = '⏳ Đang gửi lên GitHub...';
+    
+    // Gửi toàn bộ dữ liệu hiện tại (Import Data)
+    const ok = await sendToGitHub('import_data', { items, categories });
+    
+    if (ok) {
+      statusEl.textContent = '✅ Đã đồng bộ thành công!';
+      setTimeout(() => statusEl.style.display = 'none', 2000);
+    } else {
+      statusEl.textContent = '❌ Lỗi đồng bộ! Đang tải lại...';
+      setTimeout(() => { statusEl.style.display = 'none'; loadDataFromRepo(); }, 2000);
+    }
+    isSyncing = false;
+  }, 1000); // Đợi 1 giây sau thao tác cuối cùng
 }
 
 // ===== TẢI ẢNH LÊN GITHUB =====
@@ -232,13 +260,20 @@ $('itemForm').addEventListener('submit', async (e) => {
     }
 
     const item = { id: itemId, link, category, image: finalImagePath };
-    btn.textContent = 'Đang lưu...';
     
-    if (await sendToGitHub('save', { item })) {
-      toast('✅ Đã lưu thành công! Dữ liệu sẽ cập nhật sau vài giây.');
-      resetForm();
-      setTimeout(loadDataFromRepo, 3000);
+    // Cập nhật mảng items
+    const existingIdx = items.findIndex(i => i.id === itemId);
+    if (existingIdx !== -1) {
+      items[existingIdx] = item;
+    } else {
+      items.push(item);
     }
+    if (category && !categories.includes(category)) categories.push(category);
+    
+    toast('✅ Đã lưu vào bộ nhớ tạm. Đang đồng bộ...');
+    resetForm();
+    triggerSync(); // Kích hoạt đồng bộ
+    
   } catch (err) {
     alert('❌ Lỗi: ' + err.message);
   } finally {
@@ -306,34 +341,30 @@ $('importFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = async () => {
+  reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
       if (!Array.isArray(data.items) || !Array.isArray(data.categories)) throw new Error('Sai định dạng');
       if (!confirm('Nhập dữ liệu này sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại trên GitHub. Tiếp tục?')) return;
       
-      const btn = $('importBtn');
-      btn.textContent = 'Đang gửi...'; btn.disabled = true;
-      if (await sendToGitHub('import_data', { items: data.items, categories: data.categories })) {
-        toast('✅ Đã gửi yêu cầu nhập. Chờ vài giây...'); setTimeout(loadDataFromRepo, 4000);
-      }
-      btn.textContent = '📤 Nhập dữ liệu (JSON)'; btn.disabled = false;
+      items = data.items;
+      categories = data.categories;
+      triggerSync();
+      toast('✅ Đã nhập dữ liệu. Đang đồng bộ...');
     } catch (err) { alert('❌ File JSON không hợp lệ!'); }
   };
   reader.readAsText(file); e.target.value = '';
 });
 
-$('clearAllBtn').addEventListener('click', async () => {
+$('clearAllBtn').addEventListener('click', () => {
   if (items.length === 0) return alert('Thư viện đang trống.');
   if (!confirm('CẢNH BÁO: Xóa sạch toàn bộ link, ảnh và thể loại trên GitHub?\nHành động này KHÔNG THỂ HOÀN TÁC!')) return;
   if (!confirm('Bạn thực sự chắc chắn chứ? Hãy chắc rằng bạn đã tải file Backup.')) return;
 
-  const btn = $('clearAllBtn');
-  btn.textContent = 'Đang xóa...'; btn.disabled = true;
-  if (await sendToGitHub('clear_all', {})) {
-    toast('✅ Đã gửi yêu cầu xóa sạch. Chờ vài giây...'); setTimeout(loadDataFromRepo, 4000);
-  }
-  btn.textContent = '🗑 Xóa sạch toàn bộ'; btn.disabled = false;
+  items = [];
+  categories = [];
+  triggerSync();
+  toast('✅ Đã xóa sạch. Đang đồng bộ...');
 });
 
 // ===== TÍNH DUNG LƯỢNG =====
@@ -391,9 +422,7 @@ function renderGallery() {
     
     const catHtml = it.category ? `<span class="card-cat">${esc(it.category)}</span>` : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
     
-    // Nút Copy Link luôn hiển thị
     const copyBtn = `<button class="btn-copy btn-sm" data-copy-link="${it.id}">📋 Copy link</button>`;
-    // Nút Sửa/Xóa chỉ hiện khi ở chế độ Admin
     const adminBtns = adminMode ? `<button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button><button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>` : '';
     
     return `<div class="card">
@@ -418,36 +447,21 @@ function renderAll() {
   updateStorageInfo();
 }
 
-// ===== HÀM COPY LINK (TỐI ƯU CHO ĐIỆN THOẠI) =====
+// ===== HÀM COPY LINK =====
 async function copyText(text) {
   try {
-    // Ưu tiên API hiện đại (Yêu cầu HTTPS, hoạt động tốt trên iOS 13.4+, Android Chrome)
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch (e) {
-    console.warn('Clipboard API thất bại, dùng fallback...', e);
-  }
-
-  // Fallback cho trình duyệt cũ (Safari iOS cũ, Android mặc định cũ, WebView)
+  } catch (e) {}
   try {
     const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.top = '0';
-    ta.style.left = '0';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
     const successful = document.execCommand('copy');
-    ta.remove();
-    return successful;
-  } catch (e) {
-    console.error('Copy fallback thất bại', e);
-    return false;
-  }
+    ta.remove(); return successful;
+  } catch (e) { return false; }
 }
 
 // ===== EVENTS =====
@@ -457,7 +471,6 @@ $('gallery').addEventListener('click', async (e) => {
   const editBtn = e.target.closest('[data-edit-item]');
   const delBtn = e.target.closest('[data-del-item]');
 
-  // 1. Xử lý khi bấm vào nút Copy Link
   if (copyBtn) {
     const it = items.find(i => i.id === copyBtn.dataset.copyLink);
     if (it) {
@@ -468,7 +481,6 @@ $('gallery').addEventListener('click', async (e) => {
     return;
   }
 
-  // 2. Xử lý khi bấm vào ảnh
   if (img && img.dataset.id) {
     const it = items.find(i => i.id === img.dataset.id);
     if (it) { 
@@ -479,10 +491,12 @@ $('gallery').addEventListener('click', async (e) => {
     return;
   }
 
-  // 3. Xử lý nút Sửa / Xóa
   if (editBtn) startEdit(editBtn.dataset.editItem);
-  if (delBtn && confirm('Xóa mục này?')) {
-    if (await sendToGitHub('delete', { id: delBtn.dataset.delItem })) { toast('✅ Đã gửi yêu cầu xóa...'); setTimeout(loadDataFromRepo, 3000); }
+  
+  // XÓA: Xóa ngay trên màn hình, không bắt người dùng đợi
+  if (delBtn) {
+    items = items.filter(i => i.id !== delBtn.dataset.delItem);
+    triggerSync();
   }
 });
 
@@ -491,7 +505,7 @@ $('filters').addEventListener('click', (e) => {
   if (btn) { currentFilter = btn.dataset.filter; renderAll(); }
 });
 
-$('categoryManageList').addEventListener('click', async (e) => {
+$('categoryManageList').addEventListener('click', (e) => {
   const editBtn = e.target.closest('[data-edit-cat]');
   if (editBtn) {
     const i = +editBtn.dataset.editCat, oldName = categories[i];
@@ -499,9 +513,11 @@ $('categoryManageList').addEventListener('click', async (e) => {
     if (!newName || newName.trim() === oldName) return;
     const trimmed = newName.trim();
     if (categories.includes(trimmed)) return alert('Thể loại đã tồn tại.');
-    const affected = items.filter(it => it.category === oldName);
-    for (const it of affected) { it.category = trimmed; await sendToGitHub('save', { item: it }); }
-    toast(`Đã gửi yêu cầu đổi tên cho ${affected.length} mục.`); setTimeout(loadDataFromRepo, 3000);
+    
+    categories[i] = trimmed;
+    items.forEach(it => { if (it.category === oldName) it.category = trimmed; });
+    triggerSync();
+    toast(`Đã đổi tên thể loại.`);
   }
 });
 
