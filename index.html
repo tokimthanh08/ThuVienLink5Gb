@@ -122,7 +122,6 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 // ===== CẤU HÌNH =====
 const GITHUB_OWNER = 'tokimthanh08';
 const GITHUB_REPO  = 'ThuVienLink5Gb';
-const DISPATCH_EVENT_TYPE = 'update_data';
 
 // ===== BIẾN TOÀN CỤC =====
 let items = [];
@@ -139,7 +138,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
-// ===== API =====
+// Hàm mã hóa Base64 hỗ trợ tiếng Việt
+function utf8ToBase64(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+// ===== TẢI DỮ LIỆU =====
 async function loadDataFromRepo() {
   try {
     const res = await fetch(`https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/data.json?t=${Date.now()}`);
@@ -153,26 +157,53 @@ async function loadDataFromRepo() {
   renderAll();
 }
 
-async function sendToGitHub(action, payload) {
+// ===== CẬP NHẬT TRỰC TIẾP QUA GITHUB API =====
+async function updateRepoData() {
   if (!githubToken) return alert('Chưa có GitHub Token. Hãy nhập token ở phần Admin.');
-  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/dispatches`;
-  const body = { event_type: DISPATCH_EVENT_TYPE, client_payload: { action, ...payload } };
+  
+  const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/data.json`;
+  const headers = {
+    'Authorization': `Bearer ${githubToken}`,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    // 1. Lấy SHA hiện tại của file data.json
+    let sha = null;
+    const getRes = await fetch(url + `?t=${Date.now()}`, { headers });
+    if (getRes.ok) {
+      const getData = await getRes.json();
+      sha = getData.sha;
+    }
+
+    // 2. Chuẩn bị nội dung mới
+    const content = JSON.stringify({ items, categories }, null, 2);
+    const base64Content = utf8ToBase64(content);
+
+    const body = {
+      message: `Cập nhật dữ liệu từ web (${new Date().toLocaleString()})`,
+      content: base64Content,
+      branch: 'main'
+    };
+    if (sha) body.sha = sha;
+
+    // 3. Ghi đè file data.json
+    const putRes = await fetch(url, {
+      method: 'PUT',
+      headers: headers,
       body: JSON.stringify(body)
     });
-    if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
+
+    if (!putRes.ok) throw new Error(`GitHub API ${putRes.status}: ${await putRes.text()}`);
     return true;
   } catch (e) {
-    console.error('Lỗi gửi dữ liệu:', e);
+    console.error('Lỗi cập nhật data.json:', e);
     return false;
   }
 }
 
-// ===== ĐỒNG BỘ DỮ LIỆU (DEBOUNCE) =====
-// Hàm này gom các thao tác xoá/sửa liên tiếp lại và chỉ gửi 1 lần lên GitHub
+// ===== ĐỒNG BỘ DỮ LIỆU (GOM THAO TÁC) =====
 function triggerSync() {
   renderAll(); // Cập nhật giao diện ngay lập tức
   
@@ -186,8 +217,7 @@ function triggerSync() {
     isSyncing = true;
     statusEl.textContent = '⏳ Đang gửi lên GitHub...';
     
-    // Gửi toàn bộ dữ liệu hiện tại (Import Data)
-    const ok = await sendToGitHub('import_data', { items, categories });
+    const ok = await updateRepoData();
     
     if (ok) {
       statusEl.textContent = '✅ Đã đồng bộ thành công!';
@@ -206,12 +236,19 @@ async function uploadImageToRepo(imageDataUrl, itemId) {
   const filePath = `images/img_${itemId}.jpg`;
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}`;
 
-  const res = await fetch(url, {
-    method: 'PUT',
-    headers: { 'Authorization': `Bearer ${githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: `Tải ảnh cho mục ${itemId}`, content: base64Content, branch: 'main' })
-  });
+  // Kiểm tra xem ảnh đã tồn tại chưa (khi sửa ảnh) để lấy SHA
+  let sha = null;
+  const headers = { 'Authorization': `Bearer ${githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
+  const getRes = await fetch(url + `?t=${Date.now()}`, { headers });
+  if (getRes.ok) {
+    const getData = await getRes.json();
+    sha = getData.sha;
+  }
 
+  const body = { message: `Tải ảnh cho mục ${itemId}`, content: base64Content, branch: 'main' };
+  if (sha) body.sha = sha;
+
+  const res = await fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`Không thể tải ảnh lên GitHub: ${await res.text()}`);
   return filePath;
 }
@@ -261,18 +298,15 @@ $('itemForm').addEventListener('submit', async (e) => {
 
     const item = { id: itemId, link, category, image: finalImagePath };
     
-    // Cập nhật mảng items
     const existingIdx = items.findIndex(i => i.id === itemId);
-    if (existingIdx !== -1) {
-      items[existingIdx] = item;
-    } else {
-      items.push(item);
-    }
+    if (existingIdx !== -1) items[existingIdx] = item;
+    else items.push(item);
+    
     if (category && !categories.includes(category)) categories.push(category);
     
-    toast('✅ Đã lưu vào bộ nhớ tạm. Đang đồng bộ...');
+    toast('✅ Đã lưu. Đang đồng bộ...');
     resetForm();
-    triggerSync(); // Kích hoạt đồng bộ
+    triggerSync();
     
   } catch (err) {
     alert('❌ Lỗi: ' + err.message);
@@ -493,10 +527,11 @@ $('gallery').addEventListener('click', async (e) => {
 
   if (editBtn) startEdit(editBtn.dataset.editItem);
   
-  // XÓA: Xóa ngay trên màn hình, không bắt người dùng đợi
+  // XÓA: Xóa ngay trên màn hình ngay lập tức
   if (delBtn) {
     items = items.filter(i => i.id !== delBtn.dataset.delItem);
-    triggerSync();
+    renderAll(); // Cập nhật UI ngay
+    triggerSync(); // Gửi lên GitHub (gộp nếu bấm nhiều)
   }
 });
 
