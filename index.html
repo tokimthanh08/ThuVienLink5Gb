@@ -131,7 +131,6 @@ let currentImage = '';
 let currentFilter = 'all';
 let githubToken = localStorage.getItem('github_pat') || '';
 
-// Biến quản lý đồng bộ
 let syncTimeout = null;
 let isSyncing = false;
 let needsSyncAgain = false;
@@ -170,7 +169,6 @@ async function updateRepoData() {
   };
 
   try {
-    // 1. Lấy SHA hiện tại
     let sha = null;
     const getRes = await fetch(url + `?t=${Date.now()}`, { headers });
     if (getRes.ok) sha = (await getRes.json()).sha;
@@ -185,14 +183,12 @@ async function updateRepoData() {
     };
     if (sha) body.sha = sha;
 
-    // 2. Ghi đè dữ liệu
     let putRes = await fetch(url, {
       method: 'PUT',
       headers: headers,
       body: JSON.stringify(body)
     });
 
-    // 3. Xử lý xung đột (nếu file vừa bị thay đổi bởi lệnh khác)
     if (putRes.status === 409) {
       console.warn('Xung đột dữ liệu, đang thử lại...');
       await new Promise(r => setTimeout(r, 1000)); 
@@ -215,16 +211,16 @@ async function updateRepoData() {
   }
 }
 
-// ===== ĐỒNG BỘ DỮ LIỆU (HÀNG ĐỢI THÔNG MINH) =====
+// ===== ĐỒNG BỘ DỮ LIỆU =====
 function triggerSync() {
-  renderAll(); // Cập nhật giao diện ngay lập tức
+  renderAll(); 
   
   const statusEl = $('syncStatus');
   statusEl.style.display = 'block';
   statusEl.textContent = '⏳ Đang chờ đồng bộ...';
   
   if (isSyncing) {
-    needsSyncAgain = true; // Đánh dấu là có thay đổi mới trong lúc đang gửi
+    needsSyncAgain = true; 
     return;
   }
 
@@ -250,12 +246,8 @@ function triggerSync() {
     }
     
     isSyncing = false;
-    
-    // Nếu có thay đổi mới phát sinh trong lúc đang gửi, chạy lại ngay lập tức
-    if (needsSyncAgain) {
-      triggerSync();
-    }
-  }, 800); // Đợi 0.8 giây sau thao tác cuối cùng
+    if (needsSyncAgain) triggerSync();
+  }, 800); 
 }
 
 // ===== TẢI ẢNH LÊN GITHUB =====
@@ -551,14 +543,13 @@ $('gallery').addEventListener('click', async (e) => {
 
   if (editBtn) startEdit(editBtn.dataset.editItem);
   
-  // XÓA: Xóa ngay trên màn hình ngay lập tức (Optimistic UI)
   if (delBtn) {
     e.preventDefault();
     e.stopPropagation();
     const idToDelete = delBtn.dataset.delItem;
     items = items.filter(i => i.id !== idToDelete);
-    renderAll(); // Cập nhật UI ngay để thẻ biến mất
-    triggerSync(); // Đưa vào hàng đợi đồng bộ
+    renderAll();
+    triggerSync();
   }
 });
 
@@ -567,8 +558,12 @@ $('filters').addEventListener('click', (e) => {
   if (btn) { currentFilter = btn.dataset.filter; renderAll(); }
 });
 
+// XỬ LÝ SỬA VÀ XÓA THỂ LOẠI
 $('categoryManageList').addEventListener('click', (e) => {
   const editBtn = e.target.closest('[data-edit-cat]');
+  const delBtn = e.target.closest('[data-del-cat]');
+
+  // 1. Sửa thể loại
   if (editBtn) {
     const i = +editBtn.dataset.editCat, oldName = categories[i];
     const newName = prompt('Sửa tên thể loại:', oldName);
@@ -580,6 +575,25 @@ $('categoryManageList').addEventListener('click', (e) => {
     items.forEach(it => { if (it.category === oldName) it.category = trimmed; });
     triggerSync();
     toast(`Đã đổi tên thể loại.`);
+  }
+
+  // 2. Xóa thể loại
+  if (delBtn) {
+    const i = +delBtn.dataset.delCat;
+    const catName = categories[i];
+    
+    if (!confirm(`Xóa thể loại "${catName}"?\n(Các link bên trong sẽ chuyển thành "Chưa phân loại", không bị xóa mất)`)) return;
+    
+    // Xóa khỏi mảng categories
+    categories.splice(i, 1);
+    
+    // Cập nhật các item đang dùng thể loại này thành rỗng
+    items.forEach(it => { if (it.category === catName) it.category = ''; });
+    
+    if (currentFilter === catName) currentFilter = 'all'; // Reset bộ lọc nếu đang lọc thể loại bị xóa
+    
+    triggerSync();
+    toast(`Đã xóa thể loại "${catName}".`);
   }
 });
 
