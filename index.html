@@ -57,7 +57,6 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 #tokenSection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 #tokenSection input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; font-family: monospace; }
 
-/* Thanh trạng thái đồng bộ */
 #syncStatus { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #1d1d1f; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; z-index: 1000; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
 </style>
 </head>
@@ -131,14 +130,16 @@ let editingId = null;
 let currentImage = '';
 let currentFilter = 'all';
 let githubToken = localStorage.getItem('github_pat') || '';
-let isSyncing = false;
+
+// Biến quản lý đồng bộ
 let syncTimeout = null;
+let isSyncing = false;
+let needsSyncAgain = false;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
-// Hàm mã hóa Base64 hỗ trợ tiếng Việt
 function utf8ToBase64(str) {
   return btoa(unescape(encodeURIComponent(str)));
 }
@@ -157,7 +158,7 @@ async function loadDataFromRepo() {
   renderAll();
 }
 
-// ===== CẬP NHẬT TRỰC TIẾP QUA GITHUB API =====
+// ===== CẬP NHẬT QUA GITHUB API =====
 async function updateRepoData() {
   if (!githubToken) return alert('Chưa có GitHub Token. Hãy nhập token ở phần Admin.');
   
@@ -169,31 +170,42 @@ async function updateRepoData() {
   };
 
   try {
-    // 1. Lấy SHA hiện tại của file data.json
+    // 1. Lấy SHA hiện tại
     let sha = null;
     const getRes = await fetch(url + `?t=${Date.now()}`, { headers });
-    if (getRes.ok) {
-      const getData = await getRes.json();
-      sha = getData.sha;
-    }
+    if (getRes.ok) sha = (await getRes.json()).sha;
 
-    // 2. Chuẩn bị nội dung mới
     const content = JSON.stringify({ items, categories }, null, 2);
     const base64Content = utf8ToBase64(content);
 
     const body = {
-      message: `Cập nhật dữ liệu từ web (${new Date().toLocaleString()})`,
+      message: `Cập nhật dữ liệu (${new Date().toLocaleString()})`,
       content: base64Content,
       branch: 'main'
     };
     if (sha) body.sha = sha;
 
-    // 3. Ghi đè file data.json
-    const putRes = await fetch(url, {
+    // 2. Ghi đè dữ liệu
+    let putRes = await fetch(url, {
       method: 'PUT',
       headers: headers,
       body: JSON.stringify(body)
     });
+
+    // 3. Xử lý xung đột (nếu file vừa bị thay đổi bởi lệnh khác)
+    if (putRes.status === 409) {
+      console.warn('Xung đột dữ liệu, đang thử lại...');
+      await new Promise(r => setTimeout(r, 1000)); 
+      const retryGet = await fetch(url + `?t=${Date.now()}`, { headers });
+      if (retryGet.ok) {
+        body.sha = (await retryGet.json()).sha;
+        putRes = await fetch(url, {
+          method: 'PUT',
+          headers: headers,
+          body: JSON.stringify(body)
+        });
+      }
+    }
 
     if (!putRes.ok) throw new Error(`GitHub API ${putRes.status}: ${await putRes.text()}`);
     return true;
@@ -203,7 +215,7 @@ async function updateRepoData() {
   }
 }
 
-// ===== ĐỒNG BỘ DỮ LIỆU (GOM THAO TÁC) =====
+// ===== ĐỒNG BỘ DỮ LIỆU (HÀNG ĐỢI THÔNG MINH) =====
 function triggerSync() {
   renderAll(); // Cập nhật giao diện ngay lập tức
   
@@ -211,23 +223,39 @@ function triggerSync() {
   statusEl.style.display = 'block';
   statusEl.textContent = '⏳ Đang chờ đồng bộ...';
   
+  if (isSyncing) {
+    needsSyncAgain = true; // Đánh dấu là có thay đổi mới trong lúc đang gửi
+    return;
+  }
+
   clearTimeout(syncTimeout);
   syncTimeout = setTimeout(async () => {
-    if (isSyncing) return;
-    isSyncing = true;
-    statusEl.textContent = '⏳ Đang gửi lên GitHub...';
+    if (isSyncing) {
+      needsSyncAgain = true;
+      return;
+    }
     
+    isSyncing = true;
+    needsSyncAgain = false;
+    
+    statusEl.textContent = '⏳ Đang gửi lên GitHub...';
     const ok = await updateRepoData();
     
     if (ok) {
       statusEl.textContent = '✅ Đã đồng bộ thành công!';
-      setTimeout(() => statusEl.style.display = 'none', 2000);
+      setTimeout(() => { if(!isSyncing) statusEl.style.display = 'none'; }, 2000);
     } else {
       statusEl.textContent = '❌ Lỗi đồng bộ! Đang tải lại...';
       setTimeout(() => { statusEl.style.display = 'none'; loadDataFromRepo(); }, 2000);
     }
+    
     isSyncing = false;
-  }, 1000); // Đợi 1 giây sau thao tác cuối cùng
+    
+    // Nếu có thay đổi mới phát sinh trong lúc đang gửi, chạy lại ngay lập tức
+    if (needsSyncAgain) {
+      triggerSync();
+    }
+  }, 800); // Đợi 0.8 giây sau thao tác cuối cùng
 }
 
 // ===== TẢI ẢNH LÊN GITHUB =====
@@ -236,20 +264,16 @@ async function uploadImageToRepo(imageDataUrl, itemId) {
   const filePath = `images/img_${itemId}.jpg`;
   const url = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${filePath}`;
 
-  // Kiểm tra xem ảnh đã tồn tại chưa (khi sửa ảnh) để lấy SHA
   let sha = null;
   const headers = { 'Authorization': `Bearer ${githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
   const getRes = await fetch(url + `?t=${Date.now()}`, { headers });
-  if (getRes.ok) {
-    const getData = await getRes.json();
-    sha = getData.sha;
-  }
+  if (getRes.ok) sha = (await getRes.json()).sha;
 
   const body = { message: `Tải ảnh cho mục ${itemId}`, content: base64Content, branch: 'main' };
   if (sha) body.sha = sha;
 
   const res = await fetch(url, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Không thể tải ảnh lên GitHub: ${await res.text()}`);
+  if (!res.ok) throw new Error(`Không thể tải ảnh lên: ${await res.text()}`);
   return filePath;
 }
 
@@ -357,7 +381,7 @@ function updatePreview() {
 $('savePatBtn').addEventListener('click', () => {
   const val = $('patInput').value.trim();
   if (!val) return alert('Token rỗng.');
-  githubToken = val; localStorage.setItem('github_pat', val); toast('✅ Đã lưu token trên máy bạn.');
+  githubToken = val; localStorage.setItem('github_pat', val); toast('✅ Đã lưu token.');
 });
 
 // ===== XUẤT / NHẬP / XÓA =====
@@ -527,11 +551,14 @@ $('gallery').addEventListener('click', async (e) => {
 
   if (editBtn) startEdit(editBtn.dataset.editItem);
   
-  // XÓA: Xóa ngay trên màn hình ngay lập tức
+  // XÓA: Xóa ngay trên màn hình ngay lập tức (Optimistic UI)
   if (delBtn) {
-    items = items.filter(i => i.id !== delBtn.dataset.delItem);
-    renderAll(); // Cập nhật UI ngay
-    triggerSync(); // Gửi lên GitHub (gộp nếu bấm nhiều)
+    e.preventDefault();
+    e.stopPropagation();
+    const idToDelete = delBtn.dataset.delItem;
+    items = items.filter(i => i.id !== idToDelete);
+    renderAll(); // Cập nhật UI ngay để thẻ biến mất
+    triggerSync(); // Đưa vào hàng đợi đồng bộ
   }
 });
 
