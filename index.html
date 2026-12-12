@@ -6,62 +6,114 @@
 <title>Thư viện của tôi</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
 <style>
-:root { --primary: #0071e3; --bg: #f5f5f7; --card: #fff; --text: #1d1d1f;
-  --muted: #6e6e73; --border: #d2d2d7; --danger: #ff3b30; --radius: 12px; }
+/* BẢNG MÀU DARK MODE */
+:root { 
+  --primary: #0a84ff; 
+  --bg: #0a0a0a; 
+  --card: #161618; 
+  --card-hover: #1c1c1f;
+  --text: #f5f5f7; 
+  --muted: #86868b; 
+  --border: #2c2c2e; 
+  --danger: #ff453a; 
+  --success: #32d74b;
+  --warning: #ff9f0a;
+  --radius: 12px; 
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* Thanh cuộn cho mượt */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #555; }
+
 .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
-h1 { font-size: 1.4rem; margin: 0; }
-button { cursor: pointer; border: none; padding: 9px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 500; font-family: inherit; transition: opacity 0.15s, transform 0.1s; }
-button:active { transform: scale(0.97); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; margin-bottom: 10px; }
+h1 { font-size: 1.4rem; margin: 0; font-weight: 700; letter-spacing: -0.5px; }
+
+button { cursor: pointer; border: none; padding: 10px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; font-family: inherit; transition: all 0.2s ease; }
+button:active { transform: scale(0.96); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* NÚT BẤM */
 .btn-primary { background: var(--primary); color: #fff; }
-.btn-secondary { background: #e5e5ea; color: var(--text); }
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-sm { padding: 6px 10px; font-size: .8rem; }
-.btn-copy { background: #e8f2fd; color: var(--primary); border: 1px solid #b3d7fc; font-weight: 600; flex: 1; text-align: center; }
-.btn-copy:active { background: #d0e5fc; }
-.btn-music { background: #fff3e0; color: #ff9500; border: 1px solid #ffd180; font-weight: 600; flex: 1; text-align: center; }
-.btn-music:active { background: #ffe0b2; }
-.btn-cart { background: #e8f5e9; color: #34c759; border: 1px solid #a5d6a7; font-weight: 600; flex: 1; text-align: center; }
-.btn-cart:active { background: #c8e6c9; }
+.btn-primary:hover { background: #0077ed; box-shadow: 0 0 10px rgba(10, 132, 255, 0.3); }
+.btn-secondary { background: #2c2c2e; color: var(--text); }
+.btn-secondary:hover { background: #3a3a3c; }
+.btn-danger { background: rgba(255, 69, 58, 0.15); color: var(--danger); }
+.btn-danger:hover { background: rgba(255, 69, 58, 0.25); }
+.btn-sm { padding: 6px 12px; font-size: .8rem; border-radius: 6px; }
 
-.panel { background: var(--card); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.panel h2 { margin: 0 0 16px; font-size: 1.1rem; }
-form label { display: block; margin-bottom: 14px; font-size: .85rem; font-weight: 500; color: var(--muted); }
-form input[type=text], form input[type=url], form input[type=file] { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; font-family: inherit; }
-.image-preview { margin-top: 8px; max-width: 200px; max-height: 200px; border-radius: 8px; display: block; object-fit: cover; }
+/* NÚT COPY */
+.btn-copy { background: rgba(10, 132, 255, 0.15); color: var(--primary); flex: 1; text-align: center; border: 1px solid rgba(10, 132, 255, 0.3); }
+.btn-copy:hover { background: rgba(10, 132, 255, 0.25); }
+.btn-music { background: rgba(255, 159, 10, 0.15); color: var(--warning); flex: 1; text-align: center; border: 1px solid rgba(255, 159, 10, 0.3); }
+.btn-music:hover { background: rgba(255, 159, 10, 0.25); }
+.btn-cart { background: rgba(50, 215, 75, 0.15); color: var(--success); flex: 1; text-align: center; border: 1px solid rgba(50, 215, 75, 0.3); }
+.btn-cart:hover { background: rgba(50, 215, 75, 0.25); }
+
+/* PANEL ADMIN */
+.panel { background: var(--card); border-radius: var(--radius); padding: 24px; margin-bottom: 24px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+.panel h2 { margin: 0 0 20px; font-size: 1.2rem; font-weight: 600; }
+form label { display: block; margin-bottom: 16px; font-size: .85rem; font-weight: 500; color: var(--muted); }
+form input[type=text], form input[type=url], form input[type=file] { 
+  display: block; width: 100%; margin-top: 8px; padding: 12px; 
+  background: #1c1c1e; border: 1px solid var(--border); border-radius: 8px; 
+  font-size: .9rem; color: var(--text); font-family: inherit; transition: border 0.2s;
+}
+form input:focus { outline: none; border-color: var(--primary); }
+form input::placeholder { color: #555; }
+
+.image-preview { margin-top: 10px; max-width: 200px; max-height: 200px; border-radius: 8px; display: block; object-fit: cover; border: 1px solid var(--border); }
 .hidden { display: none !important; }
-details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
-summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12px; }
+
+details { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
+summary { cursor: pointer; font-weight: 600; font-size: .95rem; margin-bottom: 16px; color: var(--text); }
 #categoryManageList { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-#categoryManageList li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg); border-radius: 8px; font-size: .9rem; }
+#categoryManageList li { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1c1c1e; border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; }
 #categoryManageList li span { flex: 1; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.filter-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 14px; border-radius: 20px; font-size: .85rem; }
+
+/* BỘ LỌC */
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.filter-btn { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 16px; border-radius: 20px; font-size: .85rem; font-weight: 500; }
+.filter-btn:hover { background: var(--card-hover); color: var(--text); }
 .filter-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
-.card { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; position: relative; }
-.card-num { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0,0,0,.75); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; }
-.card-img { width: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; background: #e5e5ea; -webkit-touch-callout: none; user-select: none; }
-.card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.card-cat { font-size: .72rem; background: #e5e5ea; color: var(--muted); padding: 2px 8px; border-radius: 20px; align-self: flex-start; }
-.card-link { font-size: .75rem; color: var(--primary); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: break-all; line-height: 1.4; margin-bottom: 4px; }
-.card-actions { display: flex; gap: 6px; margin-top: auto; flex-wrap: wrap; }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1d1d1f; color: #fff; padding: 10px 20px; border-radius: 24px; font-size: .88rem; opacity: 0; transition: all .3s; z-index: 100; pointer-events: none; }
+
+/* THƯ VIỆN */
+#gallery { display: flex; flex-direction: column; gap: 40px; }
+.date-group { display: flex; flex-direction: column; gap: 16px; }
+.date-header { font-size: 1.1rem; font-weight: 700; color: var(--text); padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+
+.card { background: var(--card); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column; position: relative; transition: border-color 0.2s, transform 0.2s; }
+.card:hover { border-color: #444; transform: translateY(-2px); }
+.card-num { position: absolute; top: 10px; left: 10px; z-index: 2; background: rgba(0,0,0,.8); backdrop-filter: blur(4px); color: #fff; padding: 4px 10px; border-radius: 20px; font-size: .75rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.1); }
+.card-img { width: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; background: #1c1c1e; -webkit-touch-callout: none; user-select: none; display: block; }
+.card-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.card-cat { font-size: .75rem; background: #2c2c2e; color: var(--text); padding: 4px 10px; border-radius: 20px; align-self: flex-start; font-weight: 500; }
+.card-link { font-size: .8rem; color: var(--primary); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: break-all; line-height: 1.5; margin-bottom: 2px; }
+.card-link:hover { text-decoration: underline; }
+.card-actions { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+
+/* THÔNG BÁO & TRẠNG THÁI */
+.toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: #2c2c2e; border: 1px solid var(--border); color: #fff; padding: 12px 24px; border-radius: 30px; font-size: .9rem; font-weight: 500; opacity: 0; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.empty-state { text-align: center; color: var(--muted); padding: 40px 0; grid-column: 1 / -1; }
+.empty-state { text-align: center; color: var(--muted); padding: 60px 0; font-style: italic; }
 
-#storageInfo { margin-top: 12px; font-size: .82rem; color: var(--muted); padding: 12px; background: var(--bg); border-radius: 8px; }
-.storage-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
-.storage-bar { height: 8px; background: #d2d2d7; border-radius: 4px; overflow: hidden; }
-.storage-fill { height: 100%; width: 0%; background: var(--primary); transition: width .3s, background .3s; }
-.data-actions { margin-top: 15px; display: flex; gap: 8px; flex-wrap: wrap; }
-#tokenSection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
-#tokenSection input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; font-family: monospace; }
+/* THANH DUNG LƯỢNG & TOKEN */
+#storageInfo { margin-top: 20px; font-size: .85rem; color: var(--muted); padding: 16px; background: #1c1c1e; border-radius: 8px; border: 1px solid var(--border); }
+.storage-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600; color: var(--text); }
+.storage-bar { height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
+.storage-fill { height: 100%; width: 0%; background: var(--primary); transition: width .3s, background .3s; border-radius: 4px; }
+.data-actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+#tokenSection { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+#tokenSection input { width: 100%; padding: 12px; background: #1c1c1e; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; font-family: monospace; color: var(--text); }
+#tokenSection input:focus { outline: none; border-color: var(--primary); }
 
-#syncStatus { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #1d1d1f; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; z-index: 1000; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+#syncStatus { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #2c2c2e; border: 1px solid var(--border); color: var(--text); padding: 10px 20px; border-radius: 20px; font-size: 0.9rem; font-weight: 500; z-index: 1000; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
 </style>
 </head>
 <body>
@@ -75,7 +127,6 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 
   <section id="adminPanel" class="panel hidden">
     <h2 id="formTitle">Thêm mới</h2>
-    <!-- Đã thêm autocomplete="off" để trình duyệt không tự động gợi ý lại thể loại đã xóa -->
     <form id="itemForm" autocomplete="off">
       <input type="hidden" id="editId">
       <label>Link chính <input type="url" id="linkInput" required placeholder="https://example.com" autocomplete="off"></label>
@@ -87,7 +138,7 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
       <label>Link Nhạc (nếu có) <input type="url" id="musicUrlInput" placeholder="https://... (Tùy chọn)" autocomplete="off"></label>
       <label>Link Giỏ hàng (nếu có) <input type="url" id="cartUrlInput" placeholder="https://... (Tùy chọn)" autocomplete="off"></label>
 
-      <div style="display:flex; gap:10px; margin-top:6px;">
+      <div style="display:flex; gap:10px; margin-top:10px;">
         <button type="submit" class="btn-primary" id="saveBtn">Lưu lên GitHub</button>
         <button type="button" id="cancelEdit" class="btn-secondary hidden">Hủy sửa</button>
       </div>
@@ -118,12 +169,12 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
     <div id="tokenSection">
       <label style="font-weight:600; color:var(--text);">GitHub Personal Access Token (chỉ lưu trên máy bạn)</label>
       <input type="password" id="patInput" placeholder="github_pat_...">
-      <button type="button" class="btn-secondary btn-sm" id="savePatBtn" style="margin-top:8px;">Lưu Token</button>
+      <button type="button" class="btn-secondary btn-sm" id="savePatBtn" style="margin-top:12px;">Lưu Token</button>
     </div>
   </section>
 
   <div class="filters" id="filters"></div>
-  <div class="gallery" id="gallery"></div>
+  <div id="gallery"></div>
 </div>
 
 <script>
@@ -158,6 +209,16 @@ const linkInput = $('linkInput'), imageUrlInput = $('imageUrlInput'),
 
 function utf8ToBase64(str) {
   return btoa(unescape(encodeURIComponent(str)));
+}
+
+function getItemDate(it) {
+  if (it.date) return it.date; 
+  try {
+    const ts = parseInt(it.id.substring(0, 8), 36);
+    return new Date(ts).toISOString().split('T')[0];
+  } catch (e) {
+    return '2024-01-01';
+  }
 }
 
 // ===== TẢI DỮ LIỆU =====
@@ -300,7 +361,8 @@ function compressImage(file, maxDim = 1000, quality = 0.75) {
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#161618'; // Nền ảnh đen xám cho hợp giao diện
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
@@ -330,9 +392,14 @@ $('itemForm').addEventListener('submit', async (e) => {
       finalImagePath = await uploadImageToRepo(currentImage, itemId);
     }
 
-    const item = { id: itemId, link, category, image: finalImagePath, musicUrl, cartUrl };
-    
     const existingIdx = items.findIndex(i => i.id === itemId);
+    let dateStr = new Date().toISOString().split('T')[0];
+    if (existingIdx !== -1 && items[existingIdx].date) {
+      dateStr = items[existingIdx].date; 
+    }
+
+    const item = { id: itemId, link, category, image: finalImagePath, musicUrl, cartUrl, date: dateStr };
+    
     if (existingIdx !== -1) items[existingIdx] = item;
     else items.push(item);
     
@@ -455,16 +522,13 @@ function updateStorageInfo() {
   const fill = $('storageFill');
   fill.style.width = pct + '%';
   if (pct > 90) fill.style.background = 'var(--danger)';
-  else if (pct > 70) fill.style.background = '#ff9500';
+  else if (pct > 70) fill.style.background = 'var(--warning)';
   else fill.style.background = 'var(--primary)';
 }
 
 // ===== RENDER =====
 function renderCategories() {
-  // 1. Xóa sạch hoàn toàn bộ nhớ tạm của thẻ datalist cũ
   categoryList.innerHTML = '';
-  
-  // 2. Tạo lại các option mới tinh bằng DOM
   categories.forEach(c => {
     const opt = document.createElement('option');
     opt.value = c;
@@ -492,35 +556,63 @@ function renderGallery() {
 
   if (list.length === 0) return galleryEl.innerHTML = `<div class="empty-state">Chưa có mục nào.</div>`;
   
-  galleryEl.innerHTML = list.map((it, idx) => {
-    let imgSrc = it.image;
-    if (imgSrc && !imgSrc.startsWith('http') && !imgSrc.startsWith('data:')) imgSrc = `https://${GITHUB_OWNER}.github.io/${GITHUB_REPO}/${imgSrc}`;
-    const imgHtml = imgSrc
-      ? `<img class="card-img" src="${esc(imgSrc)}" alt="" data-id="${it.id}" title="Nhấn để copy link" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
-      : `<div class="card-img" style="display:flex; align-items:center; justify-content:center; color:var(--muted);" data-id="${it.id}" title="Nhấn để copy link">Không có ảnh</div>`;
-    
-    const catHtml = it.category ? `<span class="card-cat">${esc(it.category)}</span>` : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
-    
-    const copyBtn = `<button class="btn-copy btn-sm" data-copy-link="${it.id}">📋 Copy link</button>`;
-    const musicBtn = it.musicUrl ? `<button class="btn-music btn-sm" data-copy-music="${it.id}">🎵 Nhạc</button>` : '';
-    const cartBtn = it.cartUrl ? `<button class="btn-cart btn-sm" data-copy-cart="${it.id}">🛒 Giỏ hàng</button>` : '';
-    const adminBtns = adminMode ? `<button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button><button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>` : '';
-    
-    return `<div class="card">
-      <span class="card-num">#${idx+1}</span>
-      ${imgHtml}
-      <div class="card-body">
-        ${catHtml}
-        <a class="card-link" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
-        <div class="card-actions">
-          ${copyBtn}
-          ${musicBtn}
-          ${cartBtn}
-          ${adminBtns}
+  const grouped = {};
+  list.forEach(it => {
+    const d = getItemDate(it);
+    if (!grouped[d]) grouped[d] = [];
+    grouped[d].push(it);
+  });
+
+  const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+  let globalIdx = 0;
+  let html = '';
+
+  sortedDates.forEach(dateStr => {
+    let dateLabel = dateStr;
+    if (dateStr.length === 10) {
+      const [y, m, d] = dateStr.split('-');
+      dateLabel = `${d} Tháng ${m}, ${y}`;
+    }
+
+    html += `<div class="date-group">`;
+    html += `<div class="date-header">📅 ${dateLabel}</div>`;
+    html += `<div class="gallery-grid">`;
+
+    html += grouped[dateStr].map(it => {
+      globalIdx++;
+      let imgSrc = it.image;
+      if (imgSrc && !imgSrc.startsWith('http') && !imgSrc.startsWith('data:')) imgSrc = `https://${GITHUB_OWNER}.github.io/${GITHUB_REPO}/${imgSrc}`;
+      const imgHtml = imgSrc
+        ? `<img class="card-img" src="${esc(imgSrc)}" alt="" data-id="${it.id}" title="Nhấn để copy link" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+        : `<div class="card-img" style="display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:0.9rem;" data-id="${it.id}" title="Nhấn để copy link">Không có ảnh</div>`;
+      
+      const catHtml = it.category ? `<span class="card-cat">${esc(it.category)}</span>` : `<span class="card-cat" style="background:rgba(255,69,58,0.15);color:var(--danger);">Chưa phân loại</span>`;
+      
+      const copyBtn = `<button class="btn-copy btn-sm" data-copy-link="${it.id}">📋 Copy link</button>`;
+      const musicBtn = it.musicUrl ? `<button class="btn-music btn-sm" data-copy-music="${it.id}">🎵 Nhạc</button>` : '';
+      const cartBtn = it.cartUrl ? `<button class="btn-cart btn-sm" data-copy-cart="${it.id}">🛒 Giỏ hàng</button>` : '';
+      const adminBtns = adminMode ? `<button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button><button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>` : '';
+      
+      return `<div class="card">
+        <span class="card-num">#${globalIdx}</span>
+        ${imgHtml}
+        <div class="card-body">
+          ${catHtml}
+          <a class="card-link" href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>
+          <div class="card-actions">
+            ${copyBtn}
+            ${musicBtn}
+            ${cartBtn}
+            ${adminBtns}
+          </div>
         </div>
-      </div>
-    </div>`;
-  }).join('');
+      </div>`;
+    }).join('');
+
+    html += `</div></div>`;
+  });
+
+  galleryEl.innerHTML = html;
 }
 
 function renderAll() { 
@@ -636,15 +728,11 @@ categoryManageList.addEventListener('click', (e) => {
     
     if (!confirm(`Xóa thể loại "${catName}"?\n(Các link bên trong sẽ chuyển thành "Chưa phân loại", không bị xóa mất)`)) return;
     
-    // Xóa khỏi danh sách categories
     categories.splice(i, 1);
-    
-    // Xóa thuộc tính thể loại ở tất cả các item liên quan
     items.forEach(it => { if (it.category === catName) it.category = ''; });
     
     if (currentFilter === catName) currentFilter = 'all'; 
     
-    // Gọi render lại toàn bộ và đồng bộ
     triggerSync();
     toast(`Đã xóa thể loại "${catName}".`);
   }
