@@ -75,17 +75,17 @@ summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: 12
 
   <section id="adminPanel" class="panel hidden">
     <h2 id="formTitle">Thêm mới</h2>
-    <form id="itemForm">
+    <!-- Đã thêm autocomplete="off" để trình duyệt không tự động gợi ý lại thể loại đã xóa -->
+    <form id="itemForm" autocomplete="off">
       <input type="hidden" id="editId">
-      <label>Link chính <input type="url" id="linkInput" required placeholder="https://example.com"></label>
-      <label>Hình ảnh (URL) <input type="url" id="imageUrlInput" placeholder="https://.../anh.jpg"></label>
+      <label>Link chính <input type="url" id="linkInput" required placeholder="https://example.com" autocomplete="off"></label>
+      <label>Hình ảnh (URL) <input type="url" id="imageUrlInput" placeholder="https://.../anh.jpg" autocomplete="off"></label>
       <label>Hoặc tải ảnh từ máy (sẽ tải thẳng lên GitHub) <input type="file" id="imageFileInput" accept="image/*"></label>
       <img id="imagePreview" class="image-preview hidden" alt="Xem trước">
-      <label>Thể loại <input type="text" id="categoryInput" list="categoryList" placeholder="Nhập hoặc chọn thể loại..."><datalist id="categoryList"></datalist></label>
+      <label>Thể loại <input type="text" id="categoryInput" list="categoryList" placeholder="Nhập hoặc chọn thể loại..." autocomplete="off"><datalist id="categoryList"></datalist></label>
       
-      <!-- 2 Ô NHẬP LINK MỚI -->
-      <label>Link Nhạc (nếu có) <input type="url" id="musicUrlInput" placeholder="https://... (Tùy chọn)"></label>
-      <label>Link Giỏ hàng (nếu có) <input type="url" id="cartUrlInput" placeholder="https://... (Tùy chọn)"></label>
+      <label>Link Nhạc (nếu có) <input type="url" id="musicUrlInput" placeholder="https://... (Tùy chọn)" autocomplete="off"></label>
+      <label>Link Giỏ hàng (nếu có) <input type="url" id="cartUrlInput" placeholder="https://... (Tùy chọn)" autocomplete="off"></label>
 
       <div style="display:flex; gap:10px; margin-top:6px;">
         <button type="submit" class="btn-primary" id="saveBtn">Lưu lên GitHub</button>
@@ -330,7 +330,6 @@ $('itemForm').addEventListener('submit', async (e) => {
       finalImagePath = await uploadImageToRepo(currentImage, itemId);
     }
 
-    // Lưu kèm 2 trường mới
     const item = { id: itemId, link, category, image: finalImagePath, musicUrl, cartUrl };
     
     const existingIdx = items.findIndex(i => i.id === itemId);
@@ -462,7 +461,16 @@ function updateStorageInfo() {
 
 // ===== RENDER =====
 function renderCategories() {
-  categoryList.innerHTML = categories.map(c => `<option value="${esc(c)}"></option>`).join('');
+  // 1. Xóa sạch hoàn toàn bộ nhớ tạm của thẻ datalist cũ
+  categoryList.innerHTML = '';
+  
+  // 2. Tạo lại các option mới tinh bằng DOM
+  categories.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    categoryList.appendChild(opt);
+  });
+
   const list = categoryManageList;
   list.innerHTML = categories.length === 0 
     ? '<li style="color:var(--muted);font-style:italic;">Chưa có thể loại</li>'
@@ -493,13 +501,9 @@ function renderGallery() {
     
     const catHtml = it.category ? `<span class="card-cat">${esc(it.category)}</span>` : `<span class="card-cat" style="background:#ffe5e5;color:#ff3b30;">Chưa phân loại</span>`;
     
-    // Nút Copy Link chính
     const copyBtn = `<button class="btn-copy btn-sm" data-copy-link="${it.id}">📋 Copy link</button>`;
-    
-    // Nút Nhạc và Giỏ hàng (chỉ hiện khi có link)
     const musicBtn = it.musicUrl ? `<button class="btn-music btn-sm" data-copy-music="${it.id}">🎵 Nhạc</button>` : '';
     const cartBtn = it.cartUrl ? `<button class="btn-cart btn-sm" data-copy-cart="${it.id}">🛒 Giỏ hàng</button>` : '';
-
     const adminBtns = adminMode ? `<button class="btn-secondary btn-sm" data-edit-item="${it.id}">Sửa</button><button class="btn-danger btn-sm" data-del-item="${it.id}">Xóa</button>` : '';
     
     return `<div class="card">
@@ -552,7 +556,6 @@ galleryEl.addEventListener('click', async (e) => {
   const editBtn = e.target.closest('[data-edit-item]');
   const delBtn = e.target.closest('[data-del-item]');
 
-  // 1. Nút Copy Link chính
   if (copyBtn) {
     const it = items.find(i => i.id === copyBtn.dataset.copyLink);
     if (it) {
@@ -563,7 +566,6 @@ galleryEl.addEventListener('click', async (e) => {
     return;
   }
 
-  // 2. Nút Copy Nhạc
   if (musicBtn) {
     const it = items.find(i => i.id === musicBtn.dataset.copyMusic);
     if (it && it.musicUrl) {
@@ -574,7 +576,6 @@ galleryEl.addEventListener('click', async (e) => {
     return;
   }
 
-  // 3. Nút Copy Giỏ hàng
   if (cartBtn) {
     const it = items.find(i => i.id === cartBtn.dataset.copyCart);
     if (it && it.cartUrl) {
@@ -585,7 +586,6 @@ galleryEl.addEventListener('click', async (e) => {
     return;
   }
 
-  // 4. Bấm vào ảnh (Copy link chính)
   if (img && img.dataset.id) {
     const it = items.find(i => i.id === img.dataset.id);
     if (it) { 
@@ -613,7 +613,6 @@ filtersEl.addEventListener('click', (e) => {
   if (btn) { currentFilter = btn.dataset.filter; renderAll(); }
 });
 
-// XỬ LÝ SỬA VÀ XÓA THỂ LOẠI
 categoryManageList.addEventListener('click', (e) => {
   const editBtn = e.target.closest('[data-edit-cat]');
   const delBtn = e.target.closest('[data-del-cat]');
@@ -637,11 +636,15 @@ categoryManageList.addEventListener('click', (e) => {
     
     if (!confirm(`Xóa thể loại "${catName}"?\n(Các link bên trong sẽ chuyển thành "Chưa phân loại", không bị xóa mất)`)) return;
     
+    // Xóa khỏi danh sách categories
     categories.splice(i, 1);
+    
+    // Xóa thuộc tính thể loại ở tất cả các item liên quan
     items.forEach(it => { if (it.category === catName) it.category = ''; });
     
     if (currentFilter === catName) currentFilter = 'all'; 
     
+    // Gọi render lại toàn bộ và đồng bộ
     triggerSync();
     toast(`Đã xóa thể loại "${catName}".`);
   }
